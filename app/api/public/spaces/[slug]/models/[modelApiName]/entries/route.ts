@@ -1,4 +1,4 @@
-import { EntryStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   extractApiKeyFromRequest,
@@ -20,8 +20,6 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, x-api-key, x-space-api-key",
 };
 
-type StatusFilter = EntryStatus | "ALL";
-
 function parseLimit(input: string | null) {
   const parsed = Number.parseInt(input ?? "", 10);
   if (Number.isNaN(parsed) || parsed <= 0) {
@@ -38,20 +36,7 @@ function parseOffset(input: string | null) {
   return parsed;
 }
 
-function parseStatus(input: string | null): StatusFilter {
-  const normalized = input?.trim().toUpperCase();
-  if (normalized === "DRAFT") {
-    return "DRAFT";
-  }
-  if (normalized === "UNPUBLISHED") {
-    return "UNPUBLISHED";
-  }
-  if (normalized === "ARCHIVED") {
-    return "ARCHIVED";
-  }
-  if (normalized === "ALL") {
-    return "ALL";
-  }
+function parseStatus() {
   return "PUBLISHED";
 }
 
@@ -149,7 +134,7 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const limit = parseLimit(searchParams.get("limit"));
   const offset = parseOffset(searchParams.get("offset"));
-  const status = parseStatus(searchParams.get("status"));
+  const status = parseStatus();
   const slugFilter = searchParams.get("slug")?.trim() ?? "";
 
   const where: Prisma.ContentEntryWhereInput = {
@@ -157,9 +142,7 @@ export async function GET(
     contentTypeId: model.id,
   };
 
-  if (status !== "ALL") {
-    where.status = status;
-  }
+  where.status = status;
 
   if (slugFilter.length > 0) {
     where.slug = slugFilter;
