@@ -1,4 +1,4 @@
-import { EntryStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   extractApiKeyFromRequest,
@@ -12,27 +12,13 @@ import {
   getClientIpAddress,
 } from "@/lib/rate-limit";
 
-type StatusFilter = EntryStatus | "ALL";
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, x-api-key, x-space-api-key",
 };
 
-function parseStatus(input: string | null): StatusFilter {
-  const normalized = input?.trim().toUpperCase();
-  if (normalized === "DRAFT") {
-    return "DRAFT";
-  }
-  if (normalized === "UNPUBLISHED") {
-    return "UNPUBLISHED";
-  }
-  if (normalized === "ARCHIVED") {
-    return "ARCHIVED";
-  }
-  if (normalized === "ALL") {
-    return "ALL";
-  }
+function parseStatus(): "PUBLISHED" {
   return "PUBLISHED";
 }
 
@@ -115,24 +101,20 @@ export async function GET(
     );
   }
 
-  const { searchParams } = new URL(request.url);
-  const status = parseStatus(searchParams.get("status"));
+  const status = parseStatus();
 
   const byIdWhere: Prisma.ContentEntryWhereInput = {
     id: entryRef,
     projectId: authContext.projectId,
     contentTypeId: model.id,
+    status,
   };
   const bySlugWhere: Prisma.ContentEntryWhereInput = {
     slug: entryRef,
     projectId: authContext.projectId,
     contentTypeId: model.id,
+    status,
   };
-
-  if (status !== "ALL") {
-    byIdWhere.status = status;
-    bySlugWhere.status = status;
-  }
 
   const entryById = await prisma.contentEntry.findFirst({
     where: byIdWhere,

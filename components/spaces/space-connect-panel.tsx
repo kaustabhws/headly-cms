@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { Copy, TerminalSquare } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,80 @@ type DeleteKeyResponse = {
   success: boolean;
   message?: string;
 };
+
+type QueryParameterDoc = {
+  name: string;
+  appliesTo: string;
+  defaultValue: string;
+  example: string;
+  meaning: string;
+};
+
+type CodeSnippetProps = {
+  label: string;
+  code: string;
+  onCopy: (value: string) => void;
+};
+
+const QUERY_PARAMETER_DOCS: QueryParameterDoc[] = [
+  {
+    name: "status",
+    appliesTo: "List + single entry",
+    defaultValue: "PUBLISHED",
+    example: "status=ALL",
+    meaning:
+      "Filters by workflow status. Accepts PUBLISHED, DRAFT, UNPUBLISHED, ARCHIVED, or ALL. Invalid values fall back to PUBLISHED.",
+  },
+  {
+    name: "limit",
+    appliesTo: "List endpoint only",
+    defaultValue: "25",
+    example: "limit=50",
+    meaning:
+      "How many entries to return per request. Must be positive; values above 100 are capped to 100.",
+  },
+  {
+    name: "offset",
+    appliesTo: "List endpoint only",
+    defaultValue: "0",
+    example: "offset=50",
+    meaning:
+      "Pagination start index (zero-based). Negative or invalid values are treated as 0.",
+  },
+  {
+    name: "slug",
+    appliesTo: "List endpoint only",
+    defaultValue: "none",
+    example: "slug=home-page",
+    meaning: "Returns only the entry whose slug exactly matches this value.",
+  },
+];
+
+function CodeSnippet({ label, code, onCopy }: CodeSnippetProps) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-zinc-950 text-zinc-50 shadow-sm">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-zinc-900/80 px-3 py-2">
+        <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
+          <TerminalSquare className="size-3.5" />
+          <span>{label}</span>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 rounded-md px-2 text-xs text-zinc-300 hover:bg-white/10 hover:text-zinc-50"
+          onClick={() => onCopy(code)}
+        >
+          <Copy className="mr-1 size-3.5" />
+          Copy
+        </Button>
+      </div>
+      <pre className="overflow-x-auto px-4 py-3 text-xs leading-relaxed sm:text-[13px]">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
 
 function formatDate(dateString: string | null) {
   if (!dateString) {
@@ -328,16 +403,66 @@ console.log(data.entries);`
         <CardContent className="space-y-5">
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">List entries by model</p>
-            <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background/70 p-3 text-xs">
-              {defaultListEndpoint}
-            </pre>
+            <CodeSnippet label="GET /entries" code={defaultListEndpoint} onCopy={copyText} />
           </div>
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Auth header</p>
-            <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background/70 p-3 text-xs">
-              {`x-api-key: YOUR_API_KEY`}
-            </pre>
+            <CodeSnippet
+              label="Request Header"
+              code={`x-api-key: YOUR_API_KEY`}
+              onCopy={copyText}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Query parameters</p>
+              <p className="text-xs text-muted-foreground">
+                Every supported query parameter with example values and behavior.
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-border/70">
+              <table className="min-w-[880px] w-full border-collapse text-sm">
+                <thead className="bg-muted/40 text-left text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Parameter</th>
+                    <th className="px-3 py-2 font-semibold">Applies to</th>
+                    <th className="px-3 py-2 font-semibold">Default</th>
+                    <th className="px-3 py-2 font-semibold">Example</th>
+                    <th className="px-3 py-2 font-semibold">Meaning</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {QUERY_PARAMETER_DOCS.map((parameter) => (
+                    <tr
+                      key={parameter.name}
+                      className="border-t border-border/60 align-top"
+                    >
+                      <td className="px-3 py-3 font-mono text-xs font-medium">
+                        {parameter.name}
+                      </td>
+                      <td className="px-3 py-3 text-muted-foreground">
+                        {parameter.appliesTo}
+                      </td>
+                      <td className="px-3 py-3">
+                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                          {parameter.defaultValue}
+                        </code>
+                      </td>
+                      <td className="px-3 py-3">
+                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                          {parameter.example}
+                        </code>
+                      </td>
+                      <td className="px-3 py-3 text-muted-foreground">
+                        {parameter.meaning}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -353,14 +478,14 @@ console.log(data.entries);`
                   {model.description ? (
                     <p className="mb-2 text-xs text-muted-foreground">{model.description}</p>
                   ) : null}
-                  <p className="mt-2 text-xs text-muted-foreground">List endpoint</p>
-                  <pre className="overflow-x-auto rounded bg-background/70 p-2 text-xs">
-                    {listUrl}
-                  </pre>
-                  <p className="mt-2 text-xs text-muted-foreground">Single entry endpoint</p>
-                  <pre className="overflow-x-auto rounded bg-background/70 p-2 text-xs">
-                    {singleUrl}
-                  </pre>
+                  <div className="mt-3 space-y-3">
+                    <CodeSnippet label="GET list entries" code={listUrl} onCopy={copyText} />
+                    <CodeSnippet
+                      label="GET single entry"
+                      code={singleUrl}
+                      onCopy={copyText}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -370,16 +495,16 @@ console.log(data.entries);`
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">JavaScript fetch example</p>
-            <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background/70 p-3 text-xs">
-              {exampleFetchSnippet}
-            </pre>
+            <CodeSnippet
+              label="JavaScript / fetch"
+              code={exampleFetchSnippet}
+              onCopy={copyText}
+            />
           </div>
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">cURL example</p>
-            <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background/70 p-3 text-xs">
-              {exampleCurlSnippet}
-            </pre>
+            <CodeSnippet label="cURL" code={exampleCurlSnippet} onCopy={copyText} />
           </div>
         </CardContent>
       </Card>
