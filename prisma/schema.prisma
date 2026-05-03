@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum EntryStatus {
+  DRAFT
+  UNPUBLISHED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum FieldType {
+  TEXT
+  LONG_TEXT
+  RICH_TEXT
+  NUMBER
+  BOOLEAN
+  DATE
+  DATETIME
+  URL
+  EMAIL
+  JSON
+  RELATION
+  MEDIA
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  clerkUserId           String   @unique
+  email                 String?  @unique
+  displayName           String
+  username              String   @unique
+  onboardingCompletedAt DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  projects              Project[]
+  createdEntries        ContentEntry[] @relation("EntryAuthor")
+}
+
+model Project {
+  id                       String          @id @default(cuid())
+  ownerId                  String
+  owner                    User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name                     String
+  slug                     String
+  description              String?
+  status                   ProjectStatus   @default(ACTIVE)
+  hasProductionEnvironment Boolean         @default(false)
+  lastActivityAt           DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  contentTypes             ContentType[]
+  entries                  ContentEntry[]
+  apiKeys                  ProjectApiKey[]
+  assets                   ProjectAsset[]
+
+  @@unique([ownerId, slug])
+  @@index([ownerId, updatedAt])
+}
+
+model ProjectAsset {
+  id               String   @id @default(cuid())
+  projectId        String
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedById     String?
+  publicId         String
+  resourceType     String
+  format           String?
+  bytes            Int
+  width            Int?
+  height           Int?
+  originalFilename String?
+  url              String
+  secureUrl        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([projectId, publicId])
+  @@index([projectId, createdAt])
+}
+
+model ProjectApiKey {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  keyHash    String   @unique
+  lastUsedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+model ContentType {
+  id          String         @id @default(cuid())
+  projectId   String
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  apiName     String
+  description String?
+  isSingleton Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  fields      ContentField[]
+  entries     ContentEntry[]
+
+  @@unique([projectId, apiName])
+  @@index([projectId, updatedAt])
+}
+
+model ContentField {
+  id            String      @id @default(cuid())
+  contentTypeId String
+  contentType   ContentType @relation(fields: [contentTypeId], references: [id], onDelete: Cascade)
+  name          String
+  apiName       String
+  type          FieldType
+  isRequired    Boolean     @default(false)
+  isList        Boolean     @default(false)
+  defaultValue  Json?
+  settings      Json?
+  order         Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([contentTypeId, apiName])
+  @@index([contentTypeId, order])
+}
+
+model ContentEntry {
+  id            String       @id @default(cuid())
+  projectId     String
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contentTypeId String
+  contentType   ContentType  @relation(fields: [contentTypeId], references: [id], onDelete: Cascade)
+  createdById   String?
+  createdBy     User?        @relation("EntryAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  slug          String?
+  status        EntryStatus  @default(DRAFT)
+  data          Json
+  publishedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([contentTypeId, slug])
+  @@index([projectId, contentTypeId, updatedAt])
+  @@index([contentTypeId, status])
+}
